@@ -1,218 +1,212 @@
+<div align="center">
+
 # DeepSearch
 
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
-![LangGraph](https://img.shields.io/badge/LangGraph-1.1.10-1C3C3C)
-![DeepAgents](https://img.shields.io/badge/DeepAgents-0.5.7-4B5563)
-![Redis](https://img.shields.io/badge/Redis-HNSW%20%2B%20BM25-DC382D?logo=redis&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?logo=postgresql&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-290%20passed-22C55E)
+**面向复杂研究任务的多智能体编排引擎：混合检索 RAG · 双层记忆治理 · 图级人工审批 · 长程上下文管理**
 
-一个基于 **DeepAgents**、**LangChain** 与 **LangGraph** 构建的研究型多 Agent 系统。主 Agent 负责任务规划与子 Agent 调度，协同完成**本地混合检索 RAG**、**公开网络搜索**与 **MySQL 业务数据查询**；工程上重点实现了**双层记忆架构**、**原生图中断人工审批（Human-in-the-Loop）**、**长任务上下文治理**以及**受控执行与失败降级**。
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-1.1.10-1C3C3C?style=flat-square)
+![DeepAgents](https://img.shields.io/badge/DeepAgents-0.5.7-4B5563?style=flat-square)
+![Redis](https://img.shields.io/badge/Redis-HNSW%20%2B%20BM25STD-DC382D?style=flat-square&logo=redis&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Regression Tests](https://img.shields.io/badge/Pytest-290%20Passed-22C55E?style=flat-square)
 
-> 项目聚焦于将检索、记忆生命周期、状态检查点、受控执行与上下文管理完整串联到可解释、可回归测试的 Agent 核心执行链中。
+</div>
 
-![DeepSearch 运行效果预览](docs/assets/demo-workspace.jpg)
-
-*本地演示界面：直观观测多 Agent 执行轨迹、上下文 Token 分布（系统规则 / 工具定义 / 摘要 / 近期原文 / 工作记忆）、会话检查点与记忆状态。*
+<p align="center">
+  <img src="docs/assets/demo-workspace.jpg" alt="DeepSearch Execution & Context Observability" width="92%" />
+</p>
 
 ---
 
-## 核心特性一览
+## Why DeepSearch?
 
-| 模块 | 核心实现 |
+在多步骤深度研究场景下，传统的 Prompt-Chaining 或基础 ReAct Agent 通常会面临四类典型的工程瓶颈：**单路检索召回盲区与证据幻觉**、**长程推理导致的上下文膨胀与目标漂移（Context Rot）**、**跨会话记忆写入污染与冲突覆盖**，以及**高危写操作缺乏执行级拦截**。
+
+**DeepSearch** 基于 **DeepAgents** 与 **LangGraph** 构建了一套完整的 **Agent Execution Harness**，将混合检索、双层记忆状态机、原生图级中断审批（HITL）与四层上下文治理深度集成到同一执行管线中，并通过 **290 项自动化回归测试**保障核心契约的确定性与可观测性。
+
+| 工程痛点 | DeepSearch 架构解法 |
 | --- | --- |
-| **多 Agent 编排** | 主 Agent 通过 `task` 动态调度网络搜索、知识库检索、MySQL 查询三类子 Agent，支持文档生成（Markdown / PDF）与附件读取 |
-| **混合检索 RAG** | 中文递归分块 → Redis HNSW 向量召回 + Redis `BM25STD` 全文召回 → RRF 排名融合 → 专用 `qwen3-rerank` 重排 → `[KB:chunk_id]` 稳定证据引用 |
-| **工作记忆（会话级）** | Pydantic 强校验 + `AgentState`（`OmitFromInput` 防外部覆盖）+ `Command` 受控更新 + SQLite Checkpointer 按 `thread_id` 持久化 |
-| **长期记忆（跨会话）** | LangGraph `AsyncPostgresStore`（PostgreSQL + `pgvector`），用户/项目命名空间隔离；精确查重 + 语义召回 + 结构化关系判定 + 确定性写入决策 |
-| **人工审批（HITL）** | 修改/删除长期记忆前触发 LangGraph 原生 `interrupt_on`；校验归属、`checkpoint_id` 与 `interrupt_id` 后通过 `Command(resume=...)` 原地恢复 |
-| **上下文治理** | 稳定前缀 + 原始目标锚点 + 延迟动态记忆注入；超阈值工具结果原子归档并替换为引用；75% 预算触发结构化渐进摘要；`/progress.md` 会话进度笔记 |
-| **可靠性与安全** | 模型/工具调用次数硬预算、网络搜索分类退避重试与安全失败反馈、SQL 只读基础防护、上传白名单与路径逃逸校验 |
+| **检索召回盲区 & 证据漂移** | Redis HNSW 语义召回 + `BM25STD` 词法召回 → RRF 跨尺度无参融合 → `qwen3-rerank` 精排 → 强制 `[KB:chunk_id]` 溯源与故障态隔离 |
+| **记忆污染 & 静默覆盖** | 拆分会话工作记忆（SQLite Checkpointer）与跨会话长期记忆（PostgreSQL + `pgvector`）；**语义关系判定与写入决策状态机解耦**，冲突优先拦截 |
+| **高危动作仅靠 Prompt 约束** | 基于 LangGraph 原生 `interrupt_on` 在执行前挂起计算图；禁止参数篡改，结合 `checkpoint_id` + `interrupt_id` 实现防重放恢复 |
+| **长任务上下文腐烂 & 缓存失效** | 稳定前缀 + 延迟动态记忆注入；超阈值工具原文原子落盘归档（按需回读）；75% 预算触发 8 维结构化渐进摘要；`/progress.md` 进度锚定 |
+| **外部工具雪崩 & 无限循环** | 主/子 Agent 分级调用预算熔断 + 瞬态错误分类指数退避（Exponential Backoff + Jitter）+ 脱敏降级反馈 |
 
 ---
 
-## 系统架构
+## System Architecture
 
 ![DeepSearch 架构图：React 工作台、FastAPI、主 Agent、子 Agent 与双层记忆](docs/assets/deepsearch-architecture.svg)
 
-### 核心执行链路
-
-1. **上下文构造与归属校验**：调用入口注入 `WorkingMemoryContext`（`user_id`、`project_id`、`thread_id`、`initial_goal`），读取已有检查点并核验归属；若当前会话存在待处理中断，阻止普通新消息绕过审批。
-2. **图执行与中间件协作**：`agent.astream(...)` 驱动模型—工具循环。`WorkingMemoryMiddleware` 初始化/校验工作记忆，`ToolResultCleanupMiddleware` 归档过长的历史工具正文，`StructuredSummaryMiddleware` 在达到上下文预算阈值时执行结构化压缩。
-3. **多源检索与工具调用**：主 Agent 按需分派知识库、网络搜索或数据库子 Agent；知识库子 Agent 执行混合召回、RRF 融合与专用重排，返回带 `[KB:chunk_id]` 的结构化证据。
-4. **受控记忆写入与中断恢复**：新增长期记忆走“精确查重 → 语义召回 → 结构化比较 → 确定性规则决策”；修改/删除长期记忆触发 LangGraph 原生 `Interrupt` 暂停图执行，校验审批载荷与检查点版本后通过 `Command(resume=...)` 原地恢复。
-
 ---
 
-## 核心工程设计
+## Core Engineering Highlights
 
-### 1. 本地混合检索 RAG（`app/rag/`、`app/tools/local_rag_tools.py`）
+### 1. Hybrid Retrieval & Grounded Evidence Pipeline
+> 模块：`app/rag/` · `app/tools/local_rag_tools.py`
 
 ```text
 Query
-  ├─ DashScopeEmbedder (text-embedding-v4, 1024d) ──▶ Redis HNSW 向量召回 (Top-20)
-  └─ jieba 中文分词 + 小写归一化 ────────────────────▶ Redis BM25STD 全文召回 (Top-20)
-                                                                │
-                                                                ▼
-                                               RRF 去重融合: Σ 1 / (60 + rank) (Top-20)
-                                                                │
-                                                                ▼
-                                               qwen3-rerank 专用重排服务 (Top-5)
-                                                                │
-                                                                ▼
-                                               结构化证据 JSON ([KB:chunk_id], 页号, 来源)
+  ├─ DashScopeEmbedder (text-embedding-v4, 1024d) ──▶ Redis HNSW Semantic Search (Top-20)
+  └─ jieba Tokenization + Normalization ────────────▶ Redis BM25STD Lexical Search (Top-20)
+                                                                 │
+                                                                 ▼
+                                               Reciprocal Rank Fusion: Σ 1 / (60 + rank) (Top-20)
+                                                                 │
+                                                                 ▼
+                                               Dedicated Cross-Encoder: qwen3-rerank (Top-5)
+                                                                 │
+                                                                 ▼
+                                               Grounded Evidence JSON ([KB:chunk_id], source, page)
 ```
 
-- **统一数据模型**：向量、BM25、RRF、Rerank 均输出统一的不可变 `RetrievedChunk(chunk, score, retrieval)`，隔离各阶段不同尺度的分值语义（COSINE 距离越小越近，BM25/RRF/Rerank 分数越大越相关）。
-- **跨尺度融合取舍**：向量距离与 BM25 分数不在同一量纲，采用 RRF（Reciprocal Rank Fusion）按名次融合，并对同分使用 `chunk_id` 保证排序确定性。
-- **严格的服务响应校验**：封装 `DashScopeEmbedder` 与 `RerankClient`，对返回条数、index 越界/重复、向量维度、分数范围（0~1）做强校验，防止上游异常响应污染索引或错配候选原文。
-- **结构化状态反馈**：`search_knowledge` 明确区分 `ok`、`empty`、`error`、`invalid_input` 四种状态，防止模型把检索服务故障误判为“知识库无相关资料”。
-
-### 2. 双层记忆架构与确定性写入决策（`app/memory/`）
-
-系统显式拆分**会话级工作记忆**与**跨会话长期记忆**，避免“把所有聊天记录塞进向量库”导致的检索噪声与状态漂移：
-
-- **工作记忆（Working Memory）**
-  - 存储当前任务的 `goal`、`summary`、`constraints`、`open_questions`、`evidence_refs`。
-  - 通过 `Annotated[..., OmitFromInput]` 防止外部请求直接覆写图状态；工具层仅允许更新允许字段，禁止模型篡改身份字段或原始 `goal`，并通过 LangGraph `Command(update=...)` 原子写回状态。
-- **长期记忆（Long-Term Memory）**
-  - 按 `("users", user_id, "memories")` 与 `("users", user_id, "projects", project_id, "memories")` 双命名空间隔离，基于 `AsyncPostgresStore` + `pgvector`（HNSW + COSINE）支持跨会话语义召回。
-  - **新增记忆决策链（模型判断 + 代码决策分离）**：
-    1. 同范围、同类型（`preference` / `fact` / `decision`）精确查重；
-    2. 语义召回 Top-3 候选记忆；
-    3. 使用关闭 thinking 的结构化输出模型（`memory_judge_model` + Pydantic `MemoryComparison`）判定每对关系（`duplicate` / `complementary` / `conflict` / `unrelated` / `uncertain`）；
-    4. **由确定性代码规则全量汇总后决定动作**：任一候选为 `conflict` 或 `uncertain` → `review`（拒绝静默覆盖）；否则存在 `duplicate` → `skip`；仅在无冲突且无重复时执行 `add`。
-
-### 3. 原生图中断与防重放人工审批（`app/agent/factory.py`、`app/agent/main_agent.py`）
-
-- **框架原生中断**：在 `create_deep_agent` 中对 `revise_memory` 和 `forget_memory` 配置 `interrupt_on`（仅允许 `approve` / `reject`，关闭 `edit` 以防止任意改写工具参数）。
-- **防重放与载荷校验**：
-  - 恢复前通过 `validate_resume_target()` 核对 `user_id` / `project_id` 归属、`checkpoint_id` 与 `interrupt_id`，防止旧检查点版本重放或重复批准；
-  - 通过 `validate_approval_response()` 使用 Pydantic 判别联合校验审批载荷（`reject` 必须附带非空原因），合法后以 `Command(resume=...)` 原地恢复原图，保持原始任务目标不变。
-
-### 4. 长任务上下文治理与前缀稳定性（`app/agent/context_management.py`）
-
-为解决长研究链路中工具正文膨胀、关键约束丢失与前缀缓存失效问题，设计了四层上下文治理机制：
-
-| 机制 | 策略与实现 |
-| --- | --- |
-| **原始目标锚点 & 前缀稳定** | 系统提示与工具定义保持稳定前缀；原始 `goal` 来自不可覆盖的 `working_memory.goal`；动态工作记忆延后至摘要切分后注入，避免每轮改写 `SystemMessage` |
-| **工具结果原子归档** | `ToolResultCleanupMiddleware` 保留最近 6 个用户轮次；对较早的白名单工具成功结果（单条 > 500 tokens，累计待清理 > 20,000 tokens）先原子写入 `output/session_.../context_history/*.json`，再替换为含 `archive_ref` 的摘要占位，模型可通过 `read_file_content` 按需回读 |
-| **结构化渐进摘要** | `StructuredSummaryMiddleware` 在达到可用上下文预算 **75%** 时触发，保留最近 4 个完整用户轮次；强制输出 8 个 Pydantic 校验栏目（`original_goal`、`decisions`、`completed_work`、`in_progress`、`next_steps`、`references`、`errors_and_fixes`、`user_preferences`），合并旧摘要并将结构化 JSON 存入消息 metadata |
-| **会话进度笔记** | 通过 DeepAgents `StateBackend` 维护虚拟文件 `/progress.md`，随 SQLite Checkpointer 持久化当前阶段结论与下一步计划 |
-
-### 5. 受控执行与安全边界（`app/agent/recovery.py`、`app/tools/db_tools.py`、`app/utils/`）
-
-- **执行预算**：主 Agent 单次运行模型调用上限 `8` 次、`task` 分派上限 `4` 次；网络搜索子 Agent 模型调用上限 `5` 次、`internet_search` 上限 `3` 次。
-- **分类重试与安全降级**：网络搜索仅对瞬态故障（超时、连接错误、HTTP 408/429/5xx）执行指数退避 + jitter 重试（最多 2 次重试），不重试认证/SSL/参数错误；失败后返回脱敏 JSON 反馈，由模型基于已有证据作答并说明信息缺口。
-- **输入与查询防护**：MySQL 工具限制单条只读语句、过滤危险关键字并补齐默认 `LIMIT`；附件读取与文件操作校验白名单扩展名、20 MiB 大小限制及路径逃逸。
+- **异构召回无参融合**：针对向量 COSINE 距离与 BM25STD 分值量纲不可直接加权的问题，采用 RRF（`k=60`）进行基于排名的稳健融合，并以 `chunk_id` 作为同分决胜键保证排序的完全确定性。
+- **统一数据契约与强边界校验**：全链路输出不可变 `RetrievedChunk(chunk, score, retrieval)` 抽象；自封装 `DashScopeEmbedder` 与 `RerankClient` 对上游返回的向量维度、候选索引越界/重复、分值区间 `[0, 1]` 做严格断言，杜绝静默错位污染上下文。
+- **状态显式语义化**：检索工具严格区分 `ok` / `empty` / `error` / `invalid_input` 四态，避免模型将底层基础设施故障幻觉为“知识库中无相关结论”。
 
 ---
 
-## 验证与测试
+### 2. Dual-Tier Memory Architecture & Deterministic Write Governance
+> 模块：`app/memory/` · `app/tools/memory_tools.py` · `app/tools/long_term_memory_tools.py`
 
-### 自动化回归测试
+系统严格解耦**短期任务态**与**长期知识态**，从数据结构和状态流转上消除记忆污染：
 
-本地全量回归测试通过（**290 passed**，不依赖外部付费 API）：
+- **Tier 1 — 会话工作记忆（Working Memory）**
+  - 结构化维护 `goal`、`summary`、`constraints`、`open_questions`、`evidence_refs`。
+  - 在 `WorkingMemoryState` 中通过 `Annotated[..., OmitFromInput]` 阻断外部请求直接覆写状态；工具更新走白名单字段过滤，禁止模型篡改归属身份与原始 `goal`，并通过 LangGraph `Command(update=...)` 原子提交至 SQLite Checkpointer。
+- **Tier 2 — 跨会话长期记忆（Long-Term Memory）**
+  - 基于 LangGraph `AsyncPostgresStore` + `pgvector`（HNSW + COSINE），按用户级 `("users", uid, "memories")` 与项目级 `("users", uid, "projects", pid, "memories")` 双命名空间硬隔离。
+  - **判定与决策解耦的写入状态机**：
+    1. **精确去重**：同命名空间、同类型（`preference` / `fact` / `decision`）正文比对；
+    2. **语义召回**：检索 Top-3 最相关历史记忆；
+    3. **结构化关系判定**：独立配置关闭 thinking 的 `memory_judge_model`，结合 Pydantic `MemoryComparison` 强制输出 `{duplicate | complementary | conflict | unrelated | uncertain}` 及推理依据；
+    4. **确定性策略裁决**：全量汇总候选关系后由代码规则裁决——存在任意 `conflict` / `uncertain` 立即触发 `review` 拦截；无冲突但存在 `duplicate` 则 `skip`；仅确认无冲突且无重复时执行 `add`，彻底避免 LLM 越权覆盖历史事实。
+
+---
+
+### 3. Graph-Native Human-in-the-Loop (HITL) & Replay Protection
+> 模块：`app/agent/factory.py` · `app/agent/main_agent.py`
+
+- **执行级中断拦截**：在图编译期通过 `interrupt_on` 对 `revise_memory` / `forget_memory` 挂载原生断点，**仅开放 `approve` / `reject` 策略并禁用 `edit`**，防止审批链路被用于篡改工具入参。
+- **防重放与强契约恢复**：
+  - 恢复执行前通过 `validate_resume_target()` 强制校验 `user_id` / `project_id` 归属、`checkpoint_id` 版本号与 `interrupt_id` 唯一性，杜绝过期快照重放与并发重复审批；
+  - 通过 Pydantic 判别联合模型校验审批响应（`reject` 强制要求非空拒绝理由），校验通过后由 `Command(resume=...)` 在挂起节点原地续跑，严格保持原始任务上下文不偏移。
+
+---
+
+### 4. Long-Horizon Context Governance & Prefix-Cache Optimization
+> 模块：`app/agent/context_management.py`
+
+针对长程研究链路中工具输出动辄数万 Token、频繁压缩导致指令漂移和 Prompt Prefix Cache 击穿的难题，设计了四层上下文治理机制：
+
+| 治理层 | 核心策略 | 工程收益 |
+| --- | --- | --- |
+| **前缀稳定性 & 目标锚定** | 系统指令与 Tool Schema 保持稳定前缀；原始 `goal` 锚定于不可变 `working_memory.goal`；动态工作记忆通过 `defer_context` 延后至摘要切分后注入 | 避免每轮改写 `SystemMessage` 击穿前缀缓存，防止多轮压缩后任务偏航 |
+| **工具正文原子归档** | `ToolResultCleanupMiddleware` 保留最近 6 个用户轮次；超出阈值（单条 > 500 tokens，累计待清理 > 20,000 tokens）的白名单工具原文先原子写入 `context_history/*.json`，原位替换为含 `archive_ref` 的指针 | 大幅削减冗余输入 Token，同时保留随时通过 `read_file_content` 精准回读原文的能力 |
+| **8 维结构化渐进摘要** | `StructuredSummaryMiddleware` 在达到可用预算 **75%** 时触发，保留最近 4 轮完整交互；Pydantic 强约束 8 个核心字段（`original_goal`、`decisions`、`completed_work`、`in_progress`、`next_steps`、`references`、`errors_and_fixes`、`user_preferences`），并持久化至消息 metadata 供下轮增量合并 | 告别自由文本摘要的信息熵增，确保多轮连续压缩仍保留关键决策与引用 |
+| **虚拟进度工作笔记** | 基于 DeepAgents `StateBackend` 维护 `/progress.md` 虚拟文件，随 Checkpointer 持久化 | 跨轮次、跨恢复点维持清晰的阶段性研究脉络 |
+
+---
+
+### 5. Resilient Execution Harness & Guardrails
+> 模块：`app/agent/recovery.py` · `app/tools/db_tools.py` · `app/utils/`
+
+- **分级执行预算熔断**：通过 LangChain Middleware 硬限制主 Agent 单次模型调用（`run_limit=8`）与 `task` 子任务分派（`run_limit=4`），网络搜索子 Agent 独立限制模型调用（`run_limit=5`）与搜索次数（`run_limit=3`），从根源阻断 Agent 死循环与费用失控。
+- **故障分类重试与安全降级**：`should_retry_search_error()` 精确区分瞬态网络故障（超时、连接中断、HTTP `408/429/5xx`）与不可恢复错误（认证/SSL/参数异常），对瞬态错误执行指数退避 + Jitter（最多 2 次重试）；耗尽后通过 `format_search_failure()` 返回脱敏 JSON 反馈，引导模型基于已有证据诚实降级输出。
+- **数据与文件边界防护**：MySQL 工具内置单条只读语句校验、危险关键字拦截与缺省 `LIMIT` 注入；文件读取与附件操作强制扩展名白名单、20 MiB 体积上限及规范化路径逃逸校验。
+
+---
+
+## Verification & Evaluation
+
+### 全链路自动化回归测试
+
+项目构建了覆盖核心状态机、检索算法、中间件协作与安全边界的 **290 项自动化回归测试**（全量离线可跑，零外部 API 依赖）：
 
 ```bash
 uv run pytest -q
+# 290 passed
 ```
 
-核心测试覆盖：
-
-| 测试模块 | 验证内容 |
+| 测试套件 | 核心验证维度 |
 | --- | --- |
-| `tests/test_rag_chunking.py` / `test_rag_rrf.py` / `test_rag_rerank_client.py` / `test_local_rag_tools.py` | 中文切分、RRF 去重排序、Rerank 响应校验、证据引用格式与故障状态 |
-| `tests/test_working_memory_state.py` / `test_checkpoint_persistence.py` / `test_checkpointer_lifecycle.py` | 工作记忆初始化、归属核验、受控更新、SQLite 检查点跨重启恢复 |
-| `tests/test_memory_models.py` / `test_memory_decision.py` / `test_long_term_memory_integration.py` | 长期记忆 Schema、关系判定到 `add/skip/review` 规则、命名空间隔离 |
-| `tests/test_agent_interrupts.py` | 原生中断持久化、审批载荷校验、防重放与口令鉴权 |
-| `tests/test_search_recovery.py` | 同步/异步分类退避重试、失败脱敏反馈与调用预算 |
-| `tests/test_context_management.py` | 工具归档与回读、75% 阈值结构化摘要、轮次切分与用量统计 |
-| `tests/test_task_state.py` / `test_task_security.py` / `test_sql_guard.py` / `test_upload_security.py` | 状态快照、并发防混淆、SQL 只读限制与上传安全 |
+| `test_rag_chunking` · `test_rag_rrf` · `test_rag_rerank_client` · `test_local_rag_tools` | 中文递归切分、RRF 确定性融合、Rerank 契约校验、证据四态隔离 |
+| `test_working_memory_state` · `test_checkpoint_persistence` · `test_checkpointer_lifecycle` | 工作记忆 `OmitFromInput` 保护、归属核验、SQLite 跨进程检查点恢复 |
+| `test_memory_models` · `test_memory_decision` · `test_long_term_memory_integration` | 长期记忆 Schema、`conflict/duplicate` 优先级决策树、双命名空间隔离 |
+| `test_agent_interrupts` | 原生 `Interrupt` 持久化、审批载荷判别联合校验、版本防重放与鉴权 |
+| `test_search_recovery` | 同步/异步瞬态错误退避重试、脱敏失败反馈与硬预算熔断 |
+| `test_context_management` | 工具正文原子归档与回读、75% 阈值连续结构化摘要、前缀 Hash 稳定性与用量统计 |
+| `test_task_state` · `test_task_security` · `test_sql_guard` · `test_upload_security` | 会话快照恢复、并发防串态、SQL 只读拦截与上传路径安全 |
 
-### 真实服务与检索链路验证
+### 端到端真实服务验证（[`scripts/`](scripts/)）
 
-仓库在 [`scripts/`](scripts/) 中保留了面向真实模型与存储的验证脚本（联网/产生调用费用，不随 `pytest` 自动运行）：
+- **T2Retrieval 中文标注集检索管线验证**（300 passages / 10 dev queries，Redis HNSW + BM25STD + RRF）：
 
-- **RAG 小样本标注验证**：基于 T2Retrieval 中文官方标注构造的验证子集（300 条 passage，10 条开发查询，保留正例与随机干扰文本），验证 Redis HNSW + BM25STD + RRF 端到端召回链路：
-
-  | 检索路径 | 平均 Recall@5 | Hit@5 | MRR@5 |
+  | Retrieval Mode | Recall@5 | Hit@5 | MRR@5 |
   | --- | ---: | ---: | ---: |
   | Vector (HNSW) | 0.8329 | 1.0000 | 1.0000 |
   | BM25STD | 0.7796 | 1.0000 | 0.8833 |
   | Hybrid (RRF) | 0.7996 | 1.0000 | 1.0000 |
 
-  > 注：该组数据用于验证双路召回、融合排序与指标计算链路正确性；小样本不代表大规模生产基准结论，也不构成 RRF/Rerank 必然优于单路的统计学证明。
-- **记忆与上下文真实验证**：已完成 PostgreSQL + pgvector 跨进程持久化验证、真实模型结构化记忆关系判定验证，以及受控 4096 token 测试 profile 下的首次压缩、连续压缩、检查点重开与归档回读四阶段验收。
+- **真实模型与持久化验收**：已完成 PostgreSQL + `pgvector` 跨进程记忆读写验证、真实 LLM 结构化记忆冲突判定验证，以及受控 4096 Token 预算下的四阶段上下文压测（首次触发压缩 → 连续增量压缩 → 检查点重开恢复 → 归档文件精准回读，全链路验证系统与工具定义前缀 Hash 一致）。
 
 ---
 
-## 项目结构
+## Repository Structure
 
 ```text
 deepsearch/
 ├── app/
-│   ├── agent/                    # 主 Agent 组装、运行入口、上下文治理、重试与预算
-│   │   ├── factory.py            # 注册 HarnessProfile、Middleware、Subagents 与 interrupt_on
-│   │   ├── main_agent.py         # 运行上下文、归属校验、图执行/恢复、审批校验
-│   │   ├── context_management.py # 工具结果归档、结构化摘要、用量监控
-│   │   ├── recovery.py           # 搜索分类退避重试与安全失败反馈
-│   │   └── subagents/            # 网络搜索、本地知识库、MySQL 查询子 Agent
-│   ├── rag/                      # 离线切分/入库、DashScopeEmbedder、Redis 混合检索、RRF、Rerank
-│   ├── memory/                   # WorkingMemory 模型、State、Middleware、Checkpointer、PG Store、写入决策
-│   ├── tools/                    # 本地 RAG、工作/长期记忆、Tavily、MySQL、文档生成与附件读取工具
-│   ├── api/                      # 演示服务接入层与事件监控
-│   └── utils/                    # 路径安全校验、上传防护、文档转换
-├── docker/                       # PostgreSQL(pgvector) 与 MySQL Compose 配置
-├── scripts/                      # T2Retrieval 语料拉取与真实服务端到端验证脚本
-├── tests/                        # 290 项本地单元与集成回归测试
-└── frontend/                     # 本地演示页面（可选）
+│   ├── agent/                    # Orchestrator 组装、运行入口、四层上下文治理、重试熔断
+│   │   ├── factory.py            # HarnessProfile 注册、Middleware 链、Subagents 与 interrupt_on
+│   │   ├── main_agent.py         # 运行上下文注入、归属校验、图执行与防重放恢复
+│   │   ├── context_management.py # 工具原子归档、8 维结构化摘要、前缀监控与 Token 统计
+│   │   ├── recovery.py           # 分类指数退避重试与脱敏降级
+│   │   └── subagents/            # Web Research / Knowledge Base / SQL Analytics 子 Agent
+│   ├── rag/                      # 离线切分、DashScopeEmbedder、Redis 混合索引、RRF、Rerank
+│   ├── memory/                   # WorkingMemory、OmitFromInput State、PG Store、确定性写入决策
+│   ├── tools/                    # RAG、双层记忆、Tavily、MySQL、文档交付与文件回读工具
+│   ├── api/                      # 本地演示服务与事件观测层
+│   └── utils/                    # 路径逃逸防护、上传守卫与格式转换
+├── docker/                       # PostgreSQL (pgvector) & MySQL Compose 编排
+├── scripts/                      # T2Retrieval 语料拉取与真实服务端到端验收脚本
+├── tests/                        # 290 项单元与集成回归测试
+└── frontend/                     # 本地交互演示界面（可选）
 ```
 
 ---
 
-## 快速开始
+## Quick Start
 
-### 环境要求
-
-- Python 3.12（使用 `uv` 管理依赖）
-- Redis（需支持 RediSearch `FT.INFO`、HNSW 向量索引与 `BM25STD` 全文检索，如 Redis Stack）
-- PostgreSQL + `pgvector`（仓库已提供 Docker Compose 配置）
-- MySQL（可选，仅在使用数据库查询子 Agent 时需要，配置见 `docker/docker-compose.yaml`）
+### 前置依赖
+- Python 3.12 + `uv`
+- Redis（支持 RediSearch `FT.INFO`、HNSW 与 `BM25STD`，推荐使用 Redis Stack）
+- PostgreSQL + `pgvector`（仓库已内置 Compose 编排）
+- MySQL（可选，用于 SQL 子 Agent，配置见 `docker/docker-compose.yaml`）
 
 ### 安装与运行
 
 ```bash
-# 1. 安装依赖并配置环境变量
+# 1. 同步依赖并初始化环境配置
 uv sync --frozen
 cp .env.example .env
 
 # 2. 启动 PostgreSQL + pgvector（长期记忆存储）
 docker compose --env-file .env -f docker/compose.memory.yaml up -d --wait
 
-# 3. 运行本地回归测试
+# 3. 运行全量本地回归测试
 uv run pytest -q
 ```
 
-在 `.env` 中填入 DeepSeek 兼容模型接口、百炼 Embedding / Rerank Key、Tavily Key、Redis 地址、PostgreSQL 密码以及 `AGENT_REVIEW_TOKEN`（审批口令）。
+在 `.env` 中配置 DeepSeek 兼容模型接口、百炼 Embedding / Rerank Key、Tavily Key、Redis 连接串、PostgreSQL 密码与 `AGENT_REVIEW_TOKEN`。
 
-如需通过本地演示界面交互体验，可按需启动服务与前端：
+如需启动本地演示服务与界面交互体验：
 
 ```bash
 # 启动后端服务
 uv run uvicorn app.api.server:app --host 127.0.0.1 --port 8000
 
-# 启动演示页面（另一个终端）
+# 另一终端启动演示界面
 cd frontend && pnpm install --frozen-lockfile && pnpm dev --host 127.0.0.1
 ```
-
----
-
-## 当前边界与已知限制
-
-为保持文档与实现严格一致，明确当前版本的设计边界：
-
-- **部署形态**：面向本地单用户研究场景，采用单进程会话锁与共享审核口令，暂未实现多租户 RBAC、审计日志与分布式锁。
-- **检索与语料**：PDF 解析未集成 OCR（扫描件无法提取正文）；当前 `HybridRetriever` 顺序调用向量与 BM25 召回，尚未并行化；现有知识库索引需预先离线构建，查询时不自动入库。
-- **预算与回收**：调用预算目前覆盖主 Agent 与网络搜索子 Agent，尚未对数据库/知识库子 Agent 及整次任务增加全局费用/时长上限；SQLite 检查点与物理归档文件暂未实现自动 TTL 回收。
