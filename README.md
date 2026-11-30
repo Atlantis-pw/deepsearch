@@ -33,22 +33,7 @@
 
 ## 系统架构
 
-```mermaid
-flowchart TD
-    IN["任务入口 / 运行时上下文<br/>WorkingMemoryContext (user · project · thread)"] --> MAIN["DeepAgents 主 Agent<br/>Middleware: 工作记忆 · 调用预算 · 上下文清理 · 结构化摘要"]
-
-    MAIN -->|task| WEB["网络搜索子 Agent<br/>Tavily + 分类重试 + 预算"]
-    MAIN -->|task| KB["知识库子 Agent"]
-    MAIN -->|task| SQL["数据库子 Agent<br/>MySQL 只读防护"]
-
-    KB --> RAG["本地混合检索管线<br/>Vector(HNSW) + BM25STD → RRF → qwen3-rerank"]
-    RAG --> REDIS[("Redis<br/>向量与全文索引")]
-
-    MAIN --> WM["工作记忆 & /progress.md"]
-    MAIN --> LTM["长期记忆工具<br/>查重 · 关系判定 · 审批拦截"]
-    WM <--> CP[("SQLite Checkpointer<br/>按 thread_id 恢复图状态")]
-    LTM <--> PG[("PostgreSQL + pgvector<br/>LangGraph Store")]
-```
+![DeepSearch 架构图：React 工作台、FastAPI、主 Agent、子 Agent 与双层记忆](docs/assets/deepsearch-architecture.svg)
 
 ### 核心执行链路
 
