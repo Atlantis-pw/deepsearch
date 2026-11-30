@@ -1,0 +1,29 @@
+# 从项目根目录执行：docker compose --env-file .env -f docker/compose.memory.yaml up -d --wait
+name: deepsearch-memory
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: deepsearch
+      POSTGRES_DB: deepsearch_memory
+      POSTGRES_PASSWORD: ${MEMORY_POSTGRES_PASSWORD:?请在项目 .env 配置 MEMORY_POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${MEMORY_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deepsearch -d deepsearch_memory"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    # 控制日志体积；开发验证不反复重建数据卷。
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "2"
+
+volumes:
+  postgres_data:
