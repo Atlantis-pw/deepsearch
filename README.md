@@ -5,7 +5,9 @@
 - **技术栈**：Python 3.12 · LangGraph 1.1.10 · DeepAgents 0.5.7 · Redis (HNSW + BM25STD) · PostgreSQL (`pgvector`) · SQLite · FastAPI · React
 - **测试**：302 项离线回归测试（`uv run pytest -q`）
 
-![DeepSearch 演示界面](docs/assets/demo-workspace.jpg)
+<p align="center">
+  <img src="docs/assets/demo-workspace.jpg" alt="DeepSearch 演示界面" width="760" />
+</p>
 
 ---
 
