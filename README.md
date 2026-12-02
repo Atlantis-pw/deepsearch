@@ -46,21 +46,7 @@
 ### 1. Hybrid Retrieval & Grounded Evidence Pipeline
 > 模块：`app/rag/` · `app/tools/local_rag_tools.py`
 
-```text
-Query
-  ├─ Embedding Client (1024d) ──────────────────────▶ Redis HNSW Semantic Search (Top-20)
-  └─ jieba Tokenization + Normalization ────────────▶ Redis BM25STD Lexical Search (Top-20)
-                                                                 │
-                                                                 ▼
-                                               Weighted / Equal RRF: Σ w / (60 + rank) (Top-10 / Top-20)
-                                                                 │
-                                                                 ▼
-                                               Dedicated Cross-Encoder Rerank (Top-5)
-                                                 └─ Timeout / 5xx ─▶ Graceful Fallback (rrf_fallback, degraded=true)
-                                                                 │
-                                                                 ▼
-                                               Grounded Evidence JSON ([KB:chunk_id], source, page, degraded)
-```
+![DeepSearch 混合检索与降级链路](docs/assets/rag-pipeline.svg)
 
 - **异构召回与可配权重融合**：针对向量 COSINE 距离与 `BM25STD` 分值量纲不可直接加权的问题，采用基于排名的 RRF（`k=60`）融合，支持通过 `RAG_RRF_WEIGHTS` 配置双路权重（默认等权），并以 `chunk_id` 作为同分决胜键保证排序的完全确定性。
 - **重排故障优雅降级**：`RerankingRetriever` 在远程重排超时、限流或响应异常（`RuntimeError`）时自动回退至已算出的 RRF Top-K，将结果显式标记为 `retrieval="rrf_fallback"`，并在工具响应中透传 `degraded=true`，兼顾线上可用性与可观测性。
@@ -88,6 +74,8 @@ Query
 
 ### 3. Graph-Native Human-in-the-Loop (HITL) & Replay Protection
 > 模块：`app/agent/factory.py` · `app/agent/main_agent.py`
+
+![DeepSearch 长期记忆写入决策与原生图级人工审批](docs/assets/memory-hitl-flow.svg)
 
 - **执行级中断拦截**：在图编译期通过 `interrupt_on` 对 `revise_memory` / `forget_memory` 挂载原生断点，**仅开放 `approve` / `reject` 策略并禁用 `edit`**，防止审批链路被用于篡改工具入参。
 - **防重放与强契约恢复**：

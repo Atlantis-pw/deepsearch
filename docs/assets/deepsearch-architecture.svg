@@ -165,26 +165,28 @@
 
     <!-- 卡片 1 -->
     <g filter="url(#card-shadow)">
-      <rect x="398" y="396" width="284" height="58" rx="9" fill="#ffffff" stroke="#d1fae5"/>
-      <rect x="398" y="396" width="4" height="58" rx="2" fill="#059669"/>
-      <text class="item-title" x="414" y="419">WorkingMemory State</text>
-      <text class="item-sub" x="414" y="439">OmitFromInput 防覆盖 · 目标与证据锚定</text>
+      <rect x="398" y="394" width="284" height="52" rx="9" fill="#ffffff" stroke="#d1fae5"/>
+      <rect x="398" y="394" width="4" height="52" rx="2" fill="#059669"/>
+      <text class="item-title" x="414" y="416">WorkingMemory State</text>
+      <text class="item-sub" x="414" y="435">OmitFromInput 防覆盖 · 目标与证据锚定</text>
     </g>
+    <path class="flow-line" d="M 540 446 V 461" marker-end="url(#arrow-main)"/>
 
     <!-- 卡片 2 -->
     <g filter="url(#card-shadow)">
-      <rect x="398" y="464" width="284" height="54" rx="9" fill="#ffffff" stroke="#d1fae5"/>
-      <rect x="398" y="464" width="4" height="54" rx="2" fill="#10b981"/>
-      <text class="item-title" x="414" y="486">虚拟进度与工具归档</text>
-      <text class="item-sub" x="414" y="505">/progress.md · 工具原文归档与按需回读</text>
+      <rect x="398" y="464" width="284" height="50" rx="9" fill="#ffffff" stroke="#d1fae5"/>
+      <rect x="398" y="464" width="4" height="50" rx="2" fill="#10b981"/>
+      <text class="item-title" x="414" y="485">虚拟进度与工具归档</text>
+      <text class="item-sub" x="414" y="503">/progress.md · 工具原文归档与按需回读</text>
     </g>
+    <path class="flow-line" d="M 540 514 V 529" marker-end="url(#arrow-main)"/>
 
     <!-- 卡片 3 -->
     <g filter="url(#card-shadow)">
-      <rect x="398" y="528" width="284" height="52" rx="9" fill="#ffffff" stroke="#d1fae5"/>
-      <rect x="398" y="528" width="4" height="52" rx="2" fill="#34d399"/>
-      <text class="item-title" x="414" y="550">SQLite Checkpointer</text>
-      <text class="item-sub" x="414" y="568">按 thread_id 原子持久化与跨进程续跑</text>
+      <rect x="398" y="532" width="284" height="50" rx="9" fill="#ffffff" stroke="#d1fae5"/>
+      <rect x="398" y="532" width="4" height="50" rx="2" fill="#34d399"/>
+      <text class="item-title" x="414" y="553">SQLite Checkpointer</text>
+      <text class="item-sub" x="414" y="571">按 thread_id 原子持久化与跨进程续跑</text>
     </g>
   </g>
 
@@ -197,26 +199,28 @@
 
     <!-- 卡片 1 -->
     <g filter="url(#card-shadow)">
-      <rect x="744" y="396" width="284" height="58" rx="9" fill="#ffffff" stroke="#ede9fe"/>
-      <rect x="744" y="396" width="4" height="58" rx="2" fill="#7c3aed"/>
-      <text class="item-title" x="760" y="419">长期记忆工具与关系判定</text>
-      <text class="item-sub" x="760" y="439">精确去重 · 语义 Top-3 · 独立 Judge 判定</text>
+      <rect x="744" y="394" width="284" height="52" rx="9" fill="#ffffff" stroke="#ede9fe"/>
+      <rect x="744" y="394" width="4" height="52" rx="2" fill="#7c3aed"/>
+      <text class="item-title" x="760" y="416">长期记忆工具与关系判定</text>
+      <text class="item-sub" x="760" y="435">精确去重 · 语义 Top-3 · 独立 Judge 判定</text>
     </g>
+    <path class="flow-line" d="M 886 446 V 461" marker-end="url(#arrow-main)"/>
 
     <!-- 卡片 2 -->
     <g filter="url(#card-shadow)">
-      <rect x="744" y="464" width="284" height="54" rx="9" fill="#ffffff" stroke="#ede9fe"/>
-      <rect x="744" y="464" width="4" height="54" rx="2" fill="#d97706"/>
-      <text class="item-title" x="760" y="486">确定性写入与高危审批</text>
-      <text class="item-sub" x="760" y="505">conflict 拦截 · 改删记忆触发 HITL 审批</text>
+      <rect x="744" y="464" width="284" height="50" rx="9" fill="#ffffff" stroke="#ede9fe"/>
+      <rect x="744" y="464" width="4" height="50" rx="2" fill="#d97706"/>
+      <text class="item-title" x="760" y="485">确定性写入与高危审批</text>
+      <text class="item-sub" x="760" y="503">conflict 拦截 · 改删记忆触发 HITL 审批</text>
     </g>
+    <path class="flow-line" d="M 886 514 V 529" marker-end="url(#arrow-main)"/>
 
     <!-- 卡片 3 -->
     <g filter="url(#card-shadow)">
-      <rect x="744" y="528" width="284" height="52" rx="9" fill="#ffffff" stroke="#ede9fe"/>
-      <rect x="744" y="528" width="4" height="52" rx="2" fill="#8b5cf6"/>
-      <text class="item-title" x="760" y="550">PostgreSQL + pgvector</text>
-      <text class="item-sub" x="760" y="568">用户级 / 项目级双命名空间硬隔离</text>
+      <rect x="744" y="532" width="284" height="50" rx="9" fill="#ffffff" stroke="#ede9fe"/>
+      <rect x="744" y="532" width="4" height="50" rx="2" fill="#8b5cf6"/>
+      <text class="item-title" x="760" y="553">PostgreSQL + pgvector</text>
+      <text class="item-sub" x="760" y="571">用户级 / 项目级双命名空间硬隔离</text>
     </g>
   </g>
 
