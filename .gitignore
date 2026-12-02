@@ -44,7 +44,7 @@ appendonlydir/
 # 知识库原文、下载的评测数据及生成报告
 /docs/knowledge_base/**/*.pdf
 /docs/knowledge_base/**/*.jsonl
-/docs/corpora/t2retrieval_zh_small/
+/docs/corpora/
 /evals/datasets/**/*.jsonl
 /evals/results/
 

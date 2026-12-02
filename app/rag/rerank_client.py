@@ -37,6 +37,13 @@ class DashScopeRerankClient:
         self._session = requests.Session()
         self._session.headers.update({'Authorization': f'Bearer {key}'})
 
+    def _request_payload(self, query: str, documents: list[str]) -> dict[str, object]:
+        return {
+            'model': self.model_name,
+            'input': {'query': query, 'documents': documents},
+            'parameters': {'top_n': len(documents), 'return_documents': False},
+        }
+
     def score(self, query: str, documents: list[str]) -> list[RerankScore]:
         """Return all documents in descending relevance order.
 
@@ -51,11 +58,7 @@ class DashScopeRerankClient:
             raise ValueError('documents 必须是非空白字符串列表')
         if len(documents) > 500:
             raise ValueError('单次最多传入 500 条候选文本')
-        payload = {
-            'model': self.model_name,
-            'input': {'query': query, 'documents': documents},
-            'parameters': {'top_n': len(documents), 'return_documents': False},
-        }
+        payload = self._request_payload(query, documents)
         try:
             response = self._session.post(self.endpoint, json=payload, timeout=self.timeout)
         except requests.RequestException:
@@ -74,9 +77,13 @@ class DashScopeRerankClient:
         return self._parse_scores(body, len(documents))
 
     @staticmethod
-    def _parse_scores(body: dict, count: int) -> list[RerankScore]:
+    def _response_rows(body: dict) -> object:
+        return body['output']['results']
+
+    @classmethod
+    def _parse_scores(cls, body: dict, count: int) -> list[RerankScore]:
         try:
-            rows = body['output']['results']
+            rows = cls._response_rows(body)
             if not isinstance(rows, list) or len(rows) != count:
                 raise ValueError('返回数量不匹配')
             scores = []
@@ -99,3 +106,31 @@ class DashScopeRerankClient:
 
     def close(self) -> None:
         self._session.close()
+
+
+
+class SiliconFlowRerankClient(DashScopeRerankClient):
+    """适配硅基流动的请求和响应，复用候选索引、分数及异常校验。"""
+
+    def __init__(self, *, api_key: str, timeout: float = 45) -> None:
+        if not api_key.strip():
+            raise ValueError("缺少 SILICONFLOW_API_KEY")
+        super().__init__(
+            api_key=api_key,
+            model_name="BAAI/bge-reranker-v2-m3",
+            endpoint="https://api.siliconflow.cn/v1/rerank",
+            timeout=timeout,
+        )
+
+    def _request_payload(self, query: str, documents: list[str]) -> dict[str, object]:
+        return {
+            "model": self.model_name,
+            "query": query,
+            "documents": documents,
+            "top_n": len(documents),
+            "return_documents": False,
+        }
+
+    @staticmethod
+    def _response_rows(body: dict) -> object:
+        return body["results"]

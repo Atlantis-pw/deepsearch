@@ -51,14 +51,22 @@ def search_knowledge(query: str, domain: str | None = None) -> str:
         with open_local_retriever() as retriever:
             hits = retriever.search(query, domain=domain)
         evidence = format_evidence(hits)
+        degraded = any(item['retrieval'] == 'rrf_fallback' for item in evidence)
+        if not evidence:
+            message = '未检索到证据，不能据此编造答案。'
+        elif degraded:
+            message = '重排服务暂不可用，已回退至混合召回结果；请判断证据是否回答问题，并保留引用和来源。'
+        else:
+            message = '请判断证据是否回答问题，并保留引用和来源。'
         payload = {
             'status': 'ok' if evidence else 'empty',
+            'degraded': degraded,
             'query': query, 'domain': domain, 'evidence': evidence,
-            'message': '请判断证据是否回答问题，并保留引用和来源。' if evidence else '未检索到证据，不能据此编造答案。',
+            'message': message,
         }
     except Exception as exc:
         # 前端和模型只看到安全的错误类别；不输出 Key、连接 URL 或服务原始响应。
         logger.warning('本地知识检索失败，异常类型：%s', type(exc).__name__)
-        payload = {'status': 'error', 'evidence': [],
+        payload = {'status': 'error', 'degraded': False, 'evidence': [],
                    'message': '知识检索服务暂不可用，请检查 Redis、索引配置和模型服务。'}
     return json.dumps(payload, ensure_ascii=False)

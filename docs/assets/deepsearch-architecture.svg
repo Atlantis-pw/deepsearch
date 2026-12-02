@@ -1,89 +1,233 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="860" height="488" viewBox="0 0 860 488" role="img" aria-labelledby="title description">
-  <title id="title">DeepSearch 系统架构</title>
-  <desc id="description">React 工作台通过 HTTP 和 WebSocket 连接 FastAPI，后者驱动 DeepAgents 主 Agent。主 Agent 调度网络搜索、知识库检索和 MySQL 查询。SQLite 持久化会话状态，PostgreSQL 与 pgvector 存储长期记忆。修改和删除长期记忆需要人工审批。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="636" viewBox="0 0 1080 636" role="img" aria-labelledby="title description">
+  <title id="title">DeepSearch 系统架构图</title>
+  <desc id="description">DeepSearch 多智能体编排引擎架构：React 工作台与 FastAPI 服务层驱动 DeepAgents 主 Agent（含四层上下文治理与原生图级人工审批），向下协调知识库混合检索、网络搜索、只读数据库查询、SQLite 会话检查点及 PostgreSQL pgvector 跨会话长期记忆。</desc>
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#526d88"/>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <linearGradient id="hero-grad" x1="0" y1="0" x2="1" y2="0.8">
+      <stop offset="0%" stop-color="#0f2942"/>
+      <stop offset="55%" stop-color="#173a5e"/>
+      <stop offset="100%" stop-color="#1e4976"/>
+    </linearGradient>
+    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="118%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <filter id="hero-shadow" x="-4%" y="-6%" width="108%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0f2942" flood-opacity="0.16"/>
+    </filter>
+    <marker id="arrow-main" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-hitl" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#d97706"/>
     </marker>
     <style>
       text {
-        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
-        text-anchor: middle;
-        fill: #142943;
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", sans-serif;
       }
-      .component { font-size: 17px; font-weight: 700; }
-      .group-title { font-size: 17px; font-weight: 700; }
-      .label { font-size: 15px; font-weight: 600; }
-      .detail { font-size: 12px; fill: #415770; }
-      .flow { fill: none; stroke: #526d88; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-      .node { fill: #ffffff; stroke: #d0dce8; }
+      .title-main { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .title-sub { font-size: 12px; font-weight: 500; fill: #64748b; }
+      .pill-text { font-size: 11px; font-weight: 600; text-anchor: middle; }
+      .node-title { font-size: 15px; font-weight: 700; fill: #0f172a; text-anchor: middle; }
+      .node-sub { font-size: 12px; font-weight: 400; fill: #475569; text-anchor: middle; }
+      .hero-title { font-size: 16px; font-weight: 700; fill: #ffffff; }
+      .hero-sub { font-size: 12px; font-weight: 400; fill: #cbd5e1; }
+      .hero-card-title { font-size: 13.5px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+      .hero-card-sub { font-size: 11.5px; font-weight: 400; fill: #dbeafe; text-anchor: middle; }
+      .col-title { font-size: 14.5px; font-weight: 700; }
+      .col-badge { font-size: 10.5px; font-weight: 600; text-anchor: middle; }
+      .item-title { font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+      .item-sub { font-size: 11px; font-weight: 400; fill: #475569; }
+      .flow-label { font-size: 11.5px; font-weight: 600; fill: #475569; text-anchor: middle; }
+      .flow-line { fill: none; stroke: #475569; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .hitl-line { fill: none; stroke: #d97706; stroke-width: 1.7; stroke-dasharray: 5 4; stroke-linecap: round; stroke-linejoin: round; }
+      .legend-text { font-size: 11.5px; fill: #64748b; }
     </style>
   </defs>
 
-  <rect x="1" y="1" width="858" height="486" rx="20" fill="#f7f9fc" stroke="#d0dce8"/>
+  <!-- 画布背景 -->
+  <rect x="1" y="1" width="1078" height="634" rx="20" fill="url(#bg-grad)" stroke="#dbe3ee" stroke-width="1.5"/>
 
-  <g aria-label="工作台、API 和主 Agent">
-    <rect class="node" x="54" y="36" width="210" height="78" rx="12"/>
-    <rect class="node" x="325" y="36" width="210" height="78" rx="12"/>
-    <rect x="596" y="36" width="210" height="78" rx="12" fill="#193b61"/>
-    <text class="component" x="159" y="70">React 工作台</text>
-    <text class="detail" x="159" y="94">任务、附件与审批</text>
-    <text class="component" x="430" y="70">FastAPI</text>
-    <text class="detail" x="430" y="94">调度任务与推送事件</text>
-    <text class="component" x="701" y="70" style="fill:#ffffff">DeepAgents 主 Agent</text>
-    <text class="detail" x="701" y="94" style="fill:#e0edfb">LangGraph 执行与恢复</text>
-    <path class="flow" d="M 273 80 H 316" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-    <text class="detail" x="295" y="66">HTTP / WS</text>
-    <path class="flow" d="M 544 80 H 587" marker-end="url(#arrow)"/>
-    <text class="detail" x="566" y="66">执行与恢复</text>
+  <!-- 顶部标题栏 -->
+  <g>
+    <text class="title-main" x="36" y="40">DeepSearch System Architecture</text>
+    <text class="title-sub" x="36" y="58">Agent Execution Harness · 混合检索 · 双层记忆治理 · 原生中断审批 · 四层上下文管理</text>
+
+    <!-- 右上角特性标签 -->
+    <rect x="652" y="25" width="90" height="24" rx="12" fill="#dbeafe" stroke="#bfdbfe"/>
+    <text class="pill-text" x="697" y="41" fill="#1d4ed8">Hybrid RAG</text>
+    <rect x="750" y="25" width="100" height="24" rx="12" fill="#d1fae5" stroke="#a7f3d0"/>
+    <text class="pill-text" x="800" y="41" fill="#047857">Dual Memory</text>
+    <rect x="858" y="25" width="84" height="24" rx="12" fill="#fef3c7" stroke="#fde68a"/>
+    <text class="pill-text" x="900" y="41" fill="#b45309">Graph HITL</text>
+    <rect x="950" y="25" width="94" height="24" rx="12" fill="#ede9fe" stroke="#ddd6fe"/>
+    <text class="pill-text" x="997" y="41" fill="#6d28d9">Context Gov</text>
   </g>
 
-  <g class="flow">
-    <path d="M 701 114 V 150 H 159"/>
-    <path d="M 159 150 V 184" marker-end="url(#arrow)"/>
-    <path d="M 430 150 V 184" marker-end="url(#arrow)"/>
-    <path d="M 701 150 V 184" marker-end="url(#arrow)"/>
+  <line x1="36" y1="72" x2="1044" y2="72" stroke="#e2e8f0" stroke-width="1"/>
+
+  <!-- 第 1 层：交互与 API 接入层 -->
+  <g filter="url(#card-shadow)">
+    <!-- React 工作台 -->
+    <rect x="110" y="90" width="350" height="68" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <rect x="110" y="90" width="6" height="68" rx="3" fill="#3b82f6"/>
+    <text class="node-title" x="288" y="118">React 交互工作台</text>
+    <text class="node-sub" x="288" y="140">任务提交 · 附件上传 · 人工审批 · 执行与上下文观测</text>
+
+    <!-- FastAPI 服务层 -->
+    <rect x="620" y="90" width="350" height="68" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <rect x="620" y="90" width="6" height="68" rx="3" fill="#0ea5e9"/>
+    <text class="node-title" x="798" y="118">FastAPI 服务与事件层</text>
+    <text class="node-sub" x="798" y="140">后台任务调度 · 会话串行锁 · 快照恢复 · Monitor 推送</text>
   </g>
 
-  <g aria-label="子 Agent 与工具">
-    <rect x="32" y="187" width="254" height="271" rx="14" fill="#eaf3fc" stroke="#cfdfee"/>
-    <text class="group-title" x="159" y="219">子 Agent 与工具</text>
-    <rect class="node" x="48" y="234" width="222" height="54" rx="8"/>
-    <text class="label" x="159" y="256">网络搜索</text>
-    <text class="detail" x="159" y="275">Tavily</text>
-    <rect class="node" x="48" y="306" width="222" height="54" rx="8"/>
-    <text class="label" x="159" y="328">知识库检索</text>
-    <text class="detail" x="159" y="347">Redis 混合召回、RRF、重排</text>
-    <rect class="node" x="48" y="378" width="222" height="54" rx="8"/>
-    <text class="label" x="159" y="400">数据库查询</text>
-    <text class="detail" x="159" y="419">MySQL 只读查询</text>
+  <!-- 第 1 层水平连接 -->
+  <path class="flow-line" d="M 468 124 H 612" marker-start="url(#arrow-main)" marker-end="url(#arrow-main)"/>
+  <rect x="494" y="102" width="92" height="18" rx="6" fill="#f1f5f9"/>
+  <text class="flow-label" x="540" y="115">HTTP / WS</text>
+
+  <!-- 第 1 层到第 2 层连接 -->
+  <path class="flow-line" d="M 795 158 V 188" marker-end="url(#arrow-main)"/>
+  <rect x="806" y="162" width="124" height="20" rx="6" fill="#f1f5f9"/>
+  <text class="flow-label" x="868" y="176">执行 / 防重放恢复</text>
+
+  <!-- 第 2 层：核心编排层（DeepAgents 主 Agent） -->
+  <g filter="url(#hero-shadow)">
+    <rect x="36" y="192" width="1008" height="118" rx="16" fill="url(#hero-grad)"/>
+    <text class="hero-title" x="60" y="220">DeepAgents 主 Agent · LangGraph Execution Harness</text>
+    <text class="hero-sub" x="1022" y="219" text-anchor="end">统筹规划调度、四层上下文治理与图级状态流转</text>
+
+    <!-- 内部 3 个核心子模块 -->
+    <rect x="58" y="234" width="308" height="60" rx="10" fill="#ffffff" fill-opacity="0.11" stroke="#93c5fd" stroke-opacity="0.35"/>
+    <text class="hero-card-title" x="212" y="259">规划调度与预算熔断</text>
+    <text class="hero-card-sub" x="212" y="279">主/子 Agent 分级调用上限 · 失败分类退避</text>
+
+    <rect x="386" y="234" width="308" height="60" rx="10" fill="#ffffff" fill-opacity="0.11" stroke="#93c5fd" stroke-opacity="0.35"/>
+    <text class="hero-card-title" x="540" y="259">四层上下文治理 Middleware</text>
+    <text class="hero-card-sub" x="540" y="279">稳定前缀 · 工具原子归档 · 75% 8 维渐进摘要</text>
+
+    <rect x="714" y="234" width="308" height="60" rx="10" fill="#f59e0b" fill-opacity="0.18" stroke="#fbbf24" stroke-opacity="0.65"/>
+    <text class="hero-card-title" x="868" y="259">原生图级人工审批 (HITL)</text>
+    <text class="hero-card-sub" x="868" y="279" style="fill:#fef3c7">interrupt_on 挂起 · 禁改参 · 防重放恢复</text>
   </g>
 
-  <g aria-label="会话状态">
-    <rect x="303" y="187" width="254" height="271" rx="14" fill="#eaf6f1" stroke="#cce5db"/>
-    <text class="group-title" x="430" y="219">会话状态</text>
-    <rect class="node" x="319" y="234" width="222" height="54" rx="8"/>
-    <text class="label" x="430" y="256">工作记忆与进度笔记</text>
-    <text class="detail" x="430" y="275">任务目标与 /progress.md</text>
-    <path class="flow" d="M 430 289 V 303" marker-end="url(#arrow)"/>
-    <rect class="node" x="319" y="306" width="222" height="54" rx="8"/>
-    <text class="label" x="430" y="328">SQLite 检查点</text>
-    <text class="detail" x="430" y="347">按 thread_id 持久化与恢复</text>
+  <!-- 第 2 层到第 3 层三路分派连线 -->
+  <g>
+    <path class="flow-line" d="M 540 310 V 330"/>
+    <path class="flow-line" d="M 192 330 H 888"/>
+    <path class="flow-line" d="M 192 330 V 348" marker-end="url(#arrow-main)"/>
+    <path class="flow-line" d="M 540 330 V 348" marker-end="url(#arrow-main)"/>
+    <path class="flow-line" d="M 888 330 V 348" marker-end="url(#arrow-main)"/>
   </g>
 
-  <g aria-label="长期记忆">
-    <rect x="574" y="187" width="254" height="271" rx="14" fill="#f0edf9" stroke="#ded7f0"/>
-    <text class="group-title" x="701" y="219">长期记忆</text>
-    <rect class="node" x="590" y="234" width="222" height="54" rx="8"/>
-    <text class="label" x="701" y="256">长期记忆工具</text>
-    <text class="detail" x="701" y="275">检索、查重与写入决策</text>
-    <path class="flow" d="M 701 289 V 303" marker-end="url(#arrow)"/>
-    <path class="flow" d="M 813 262 H 820 V 405 H 813" stroke-dasharray="3 4" marker-end="url(#arrow)"/>
-    <rect class="node" x="590" y="306" width="222" height="54" rx="8"/>
-    <text class="label" x="701" y="328">PostgreSQL + pgvector</text>
-    <text class="detail" x="701" y="347">按用户与项目存储</text>
-    <rect class="node" x="590" y="378" width="222" height="54" rx="8"/>
-    <text class="label" x="701" y="400">LangGraph 人工审批</text>
-    <text class="detail" x="701" y="419">修改或删除前暂停</text>
+  <!-- 第 3 层：三列执行与记忆持久化层（等宽等高对齐） -->
+
+  <!-- 左列：子 Agent 与混合检索工具 -->
+  <g>
+    <rect x="36" y="352" width="316" height="240" rx="14" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.3"/>
+    <text class="col-title" x="54" y="380" fill="#1e3a8a">子 Agent 与工具执行</text>
+    <rect x="252" y="364" width="84" height="22" rx="11" fill="#dbeafe"/>
+    <text class="col-badge" x="294" y="379" fill="#1d4ed8">Execution</text>
+
+    <!-- 卡片 1：知识库混合检索 -->
+    <g filter="url(#card-shadow)">
+      <rect x="52" y="396" width="284" height="58" rx="9" fill="#ffffff" stroke="#dbeafe"/>
+      <rect x="52" y="396" width="4" height="58" rx="2" fill="#2563eb"/>
+      <text class="item-title" x="68" y="419">知识库子 Agent（本地 RAG）</text>
+      <text class="item-sub" x="68" y="439">Redis HNSW + BM25 → RRF → Rerank 降级</text>
+    </g>
+
+    <!-- 卡片 2：网络搜索 -->
+    <g filter="url(#card-shadow)">
+      <rect x="52" y="464" width="284" height="54" rx="9" fill="#ffffff" stroke="#dbeafe"/>
+      <rect x="52" y="464" width="4" height="54" rx="2" fill="#3b82f6"/>
+      <text class="item-title" x="68" y="486">网络搜索子 Agent（Tavily）</text>
+      <text class="item-sub" x="68" y="505">指数退避重试 + 脱敏降级反馈</text>
+    </g>
+
+    <!-- 卡片 3：数据库查询 -->
+    <g filter="url(#card-shadow)">
+      <rect x="52" y="528" width="284" height="52" rx="9" fill="#ffffff" stroke="#dbeafe"/>
+      <rect x="52" y="528" width="4" height="52" rx="2" fill="#60a5fa"/>
+      <text class="item-title" x="68" y="550">数据库子 Agent（MySQL）</text>
+      <text class="item-sub" x="68" y="568">单条只读 SQL 守卫 + 默认 LIMIT 注入</text>
+    </g>
+  </g>
+
+  <!-- 中列：会话状态与工作记忆（Tier 1） -->
+  <g>
+    <rect x="382" y="352" width="316" height="240" rx="14" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.3"/>
+    <text class="col-title" x="400" y="380" fill="#065f46">会话工作记忆</text>
+    <rect x="614" y="364" width="68" height="22" rx="11" fill="#d1fae5"/>
+    <text class="col-badge" x="648" y="379" fill="#047857">Tier 1</text>
+
+    <!-- 卡片 1 -->
+    <g filter="url(#card-shadow)">
+      <rect x="398" y="396" width="284" height="58" rx="9" fill="#ffffff" stroke="#d1fae5"/>
+      <rect x="398" y="396" width="4" height="58" rx="2" fill="#059669"/>
+      <text class="item-title" x="414" y="419">WorkingMemory State</text>
+      <text class="item-sub" x="414" y="439">OmitFromInput 防覆盖 · 目标与证据锚定</text>
+    </g>
+
+    <!-- 卡片 2 -->
+    <g filter="url(#card-shadow)">
+      <rect x="398" y="464" width="284" height="54" rx="9" fill="#ffffff" stroke="#d1fae5"/>
+      <rect x="398" y="464" width="4" height="54" rx="2" fill="#10b981"/>
+      <text class="item-title" x="414" y="486">虚拟进度与工具归档</text>
+      <text class="item-sub" x="414" y="505">/progress.md · 工具原文归档与按需回读</text>
+    </g>
+
+    <!-- 卡片 3 -->
+    <g filter="url(#card-shadow)">
+      <rect x="398" y="528" width="284" height="52" rx="9" fill="#ffffff" stroke="#d1fae5"/>
+      <rect x="398" y="528" width="4" height="52" rx="2" fill="#34d399"/>
+      <text class="item-title" x="414" y="550">SQLite Checkpointer</text>
+      <text class="item-sub" x="414" y="568">按 thread_id 原子持久化与跨进程续跑</text>
+    </g>
+  </g>
+
+  <!-- 右列：跨会话长期记忆（Tier 2） -->
+  <g>
+    <rect x="728" y="352" width="316" height="240" rx="14" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.3"/>
+    <text class="col-title" x="746" y="380" fill="#4c1d95">跨会话长期记忆</text>
+    <rect x="960" y="364" width="68" height="22" rx="11" fill="#ede9fe"/>
+    <text class="col-badge" x="994" y="379" fill="#6d28d9">Tier 2</text>
+
+    <!-- 卡片 1 -->
+    <g filter="url(#card-shadow)">
+      <rect x="744" y="396" width="284" height="58" rx="9" fill="#ffffff" stroke="#ede9fe"/>
+      <rect x="744" y="396" width="4" height="58" rx="2" fill="#7c3aed"/>
+      <text class="item-title" x="760" y="419">长期记忆工具与关系判定</text>
+      <text class="item-sub" x="760" y="439">精确去重 · 语义 Top-3 · 独立 Judge 判定</text>
+    </g>
+
+    <!-- 卡片 2 -->
+    <g filter="url(#card-shadow)">
+      <rect x="744" y="464" width="284" height="54" rx="9" fill="#ffffff" stroke="#ede9fe"/>
+      <rect x="744" y="464" width="4" height="54" rx="2" fill="#d97706"/>
+      <text class="item-title" x="760" y="486">确定性写入与高危审批</text>
+      <text class="item-sub" x="760" y="505">conflict 拦截 · 改删记忆触发 HITL 审批</text>
+    </g>
+
+    <!-- 卡片 3 -->
+    <g filter="url(#card-shadow)">
+      <rect x="744" y="528" width="284" height="52" rx="9" fill="#ffffff" stroke="#ede9fe"/>
+      <rect x="744" y="528" width="4" height="52" rx="2" fill="#8b5cf6"/>
+      <text class="item-title" x="760" y="550">PostgreSQL + pgvector</text>
+      <text class="item-sub" x="760" y="568">用户级 / 项目级双命名空间硬隔离</text>
+    </g>
+  </g>
+
+  <!-- HITL 虚线闭环：从长期记忆高危修改指向主 Agent 的 HITL 模块 -->
+  <path class="hitl-line" d="M 1028 491 H 1054 V 264 H 1026" marker-end="url(#arrow-hitl)"/>
+
+  <!-- 底部图例 -->
+  <g>
+    <line x1="40" y1="614" x2="70" y2="614" class="flow-line"/>
+    <text class="legend-text" x="78" y="618">主执行与状态持久化流</text>
+    <line x1="230" y1="614" x2="260" y2="614" class="hitl-line"/>
+    <text class="legend-text" x="268" y="618">高危长期记忆修改 / 删除触发原生图级中断审批（HITL）</text>
   </g>
 </svg>

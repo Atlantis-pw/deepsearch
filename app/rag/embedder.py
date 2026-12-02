@@ -128,3 +128,24 @@ class DashScopeEmbedder(Embeddings):
         """Close both HTTP connection pools."""
         self._client.close()
         await self._async_client.close()
+
+
+
+class SiliconFlowEmbedder(DashScopeEmbedder):
+    """复用同步和异步的 Embedding 客户端，使用 BGE-M3 的固定维度。"""
+
+    def __init__(self, *, api_key: str, timeout: float = 45, max_retries: int = 2) -> None:
+        if not api_key.strip():
+            raise ValueError("缺少 SILICONFLOW_API_KEY")
+        super().__init__(
+            model_name="BAAI/bge-m3",
+            dim=1024,
+            base_url="https://api.siliconflow.cn/v1",
+            api_key=api_key,
+            timeout=timeout,
+            max_retries=max_retries,
+        )
+
+    def _request_kwargs(self, batch: list[str]) -> dict[str, object]:
+        # BGE-M3 不接受 dimensions 参数，返回值仍由基类校验为 1024 维。
+        return {"model": self.model_name, "input": batch, "encoding_format": "float"}

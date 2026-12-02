@@ -83,3 +83,24 @@ def test_knowledge_agent_registers_local_tool():
     assert [item.name for item in knowledge_base_agent['tools']] == ['search_knowledge']
     assert knowledge_base_agent['name'] == '知识库助手'
     assert 'citation' in knowledge_base_agent['system_prompt']
+
+
+def test_tool_marks_degraded_when_rerank_falls_back(monkeypatch):
+    fallback_hit = RetrievedChunk(
+        Chunk('p2', 'd2', 'fin/passage/p2', 1, '金融行业', 0, '回退证据正文。'),
+        0.016,
+        'rrf_fallback',
+    )
+    fake_runtime(monkeypatch, [fallback_hit])
+    result = json.loads(local_rag_tools.search_knowledge.invoke({'query': '货币政策'}))
+    assert result['status'] == 'ok'
+    assert result['degraded'] is True
+    assert result['evidence'][0]['retrieval'] == 'rrf_fallback'
+    assert '回退' in result['message']
+
+
+def test_tool_marks_not_degraded_for_normal_rerank(monkeypatch):
+    fake_runtime(monkeypatch, [sample_hit()])
+    result = json.loads(local_rag_tools.search_knowledge.invoke({'query': '问题'}))
+    assert result['status'] == 'ok'
+    assert result['degraded'] is False

@@ -9,7 +9,7 @@
 ![DeepAgents](https://img.shields.io/badge/DeepAgents-0.5.7-4B5563?style=flat-square)
 ![Redis](https://img.shields.io/badge/Redis-HNSW%20%2B%20BM25STD-DC382D?style=flat-square&logo=redis&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?style=flat-square&logo=postgresql&logoColor=white)
-![Regression Tests](https://img.shields.io/badge/Pytest-290%20Passed-22C55E?style=flat-square)
+![Regression Tests](https://img.shields.io/badge/Pytest-302%20Passed-22C55E?style=flat-square)
 
 </div>
 
@@ -23,11 +23,11 @@
 
 在多步骤深度研究场景下，传统的 Prompt-Chaining 或基础 ReAct Agent 通常会面临四类典型的工程瓶颈：**单路检索召回盲区与证据幻觉**、**长程推理导致的上下文膨胀与目标漂移（Context Rot）**、**跨会话记忆写入污染与冲突覆盖**，以及**高危写操作缺乏执行级拦截**。
 
-**DeepSearch** 基于 **DeepAgents** 与 **LangGraph** 构建了一套完整的 **Agent Execution Harness**，将混合检索、双层记忆状态机、原生图级中断审批（HITL）与四层上下文治理深度集成到同一执行管线中，并通过 **290 项自动化回归测试**保障核心契约的确定性与可观测性。
+**DeepSearch** 基于 **DeepAgents** 与 **LangGraph** 构建了一套完整的 **Agent Execution Harness**，将混合检索、双层记忆状态机、原生图级中断审批（HITL）与四层上下文治理深度集成到同一执行管线中，并通过 **302 项自动化回归测试**保障核心契约的确定性与可观测性。
 
 | 工程痛点 | DeepSearch 架构解法 |
 | --- | --- |
-| **检索召回盲区 & 证据漂移** | Redis HNSW 语义召回 + `BM25STD` 词法召回 → RRF 跨尺度无参融合 → `qwen3-rerank` 精排 → 强制 `[KB:chunk_id]` 溯源与故障态隔离 |
+| **检索召回盲区 & 证据漂移** | Redis HNSW 语义召回 + `BM25STD` 词法召回 → 支持可配权重的 RRF 跨尺度融合 → 专用 Rerank 精排（超时自动回退至 RRF Top-K 并标记 `degraded`）→ 强制 `[KB:chunk_id]` 溯源与故障态隔离 |
 | **记忆污染 & 静默覆盖** | 拆分会话工作记忆（SQLite Checkpointer）与跨会话长期记忆（PostgreSQL + `pgvector`）；**语义关系判定与写入决策状态机解耦**，冲突优先拦截 |
 | **高危动作仅靠 Prompt 约束** | 基于 LangGraph 原生 `interrupt_on` 在执行前挂起计算图；禁止参数篡改，结合 `checkpoint_id` + `interrupt_id` 实现防重放恢复 |
 | **长任务上下文腐烂 & 缓存失效** | 稳定前缀 + 延迟动态记忆注入；超阈值工具原文原子落盘归档（按需回读）；75% 预算触发 8 维结构化渐进摘要；`/progress.md` 进度锚定 |
@@ -48,22 +48,23 @@
 
 ```text
 Query
-  ├─ DashScopeEmbedder (text-embedding-v4, 1024d) ──▶ Redis HNSW Semantic Search (Top-20)
+  ├─ Embedding Client (1024d) ──────────────────────▶ Redis HNSW Semantic Search (Top-20)
   └─ jieba Tokenization + Normalization ────────────▶ Redis BM25STD Lexical Search (Top-20)
                                                                  │
                                                                  ▼
-                                               Reciprocal Rank Fusion: Σ 1 / (60 + rank) (Top-20)
+                                               Weighted / Equal RRF: Σ w / (60 + rank) (Top-10 / Top-20)
                                                                  │
                                                                  ▼
-                                               Dedicated Cross-Encoder: qwen3-rerank (Top-5)
+                                               Dedicated Cross-Encoder Rerank (Top-5)
+                                                 └─ Timeout / 5xx ─▶ Graceful Fallback (rrf_fallback, degraded=true)
                                                                  │
                                                                  ▼
-                                               Grounded Evidence JSON ([KB:chunk_id], source, page)
+                                               Grounded Evidence JSON ([KB:chunk_id], source, page, degraded)
 ```
 
-- **异构召回无参融合**：针对向量 COSINE 距离与 BM25STD 分值量纲不可直接加权的问题，采用 RRF（`k=60`）进行基于排名的稳健融合，并以 `chunk_id` 作为同分决胜键保证排序的完全确定性。
-- **统一数据契约与强边界校验**：全链路输出不可变 `RetrievedChunk(chunk, score, retrieval)` 抽象；自封装 `DashScopeEmbedder` 与 `RerankClient` 对上游返回的向量维度、候选索引越界/重复、分值区间 `[0, 1]` 做严格断言，杜绝静默错位污染上下文。
-- **状态显式语义化**：检索工具严格区分 `ok` / `empty` / `error` / `invalid_input` 四态，避免模型将底层基础设施故障幻觉为“知识库中无相关结论”。
+- **异构召回与可配权重融合**：针对向量 COSINE 距离与 `BM25STD` 分值量纲不可直接加权的问题，采用基于排名的 RRF（`k=60`）融合，支持通过 `RAG_RRF_WEIGHTS` 配置双路权重（默认等权），并以 `chunk_id` 作为同分决胜键保证排序的完全确定性。
+- **重排故障优雅降级**：`RerankingRetriever` 在远程重排超时、限流或响应异常（`RuntimeError`）时自动回退至已算出的 RRF Top-K，将结果显式标记为 `retrieval="rrf_fallback"`，并在工具响应中透传 `degraded=true`，兼顾线上可用性与可观测性。
+- **统一数据契约与强边界校验**：全链路输出不可变 `RetrievedChunk(chunk, score, retrieval)` 抽象；自封装 Embedder 与 RerankClient 对向量维度、候选索引越界/重复、分值区间 `[0, 1]` 做严格断言；工具严格区分 `ok` / `empty` / `error` / `invalid_input` 四态，避免模型将底层故障幻觉为“知识库中无相关结论”。
 
 ---
 
@@ -122,16 +123,16 @@ Query
 
 ### 全链路自动化回归测试
 
-项目构建了覆盖核心状态机、检索算法、中间件协作与安全边界的 **290 项自动化回归测试**（全量离线可跑，零外部 API 依赖）：
+项目构建了覆盖核心状态机、检索算法、中间件协作与安全边界的 **302 项自动化回归测试**（全量离线可跑，零外部 API 依赖）：
 
 ```bash
 uv run pytest -q
-# 290 passed
+# 302 passed
 ```
 
 | 测试套件 | 核心验证维度 |
 | --- | --- |
-| `test_rag_chunking` · `test_rag_rrf` · `test_rag_rerank_client` · `test_local_rag_tools` | 中文递归切分、RRF 确定性融合、Rerank 契约校验、证据四态隔离 |
+| `test_rag_chunking` · `test_rag_rrf` · `test_rag_rerank_client` · `test_local_rag_tools` | 中文递归切分、等权/加权 RRF 确定性融合、Rerank 契约校验、超时回退与 `degraded` 标记、证据四态隔离 |
 | `test_working_memory_state` · `test_checkpoint_persistence` · `test_checkpointer_lifecycle` | 工作记忆 `OmitFromInput` 保护、归属核验、SQLite 跨进程检查点恢复 |
 | `test_memory_models` · `test_memory_decision` · `test_long_term_memory_integration` | 长期记忆 Schema、`conflict/duplicate` 优先级决策树、双命名空间隔离 |
 | `test_agent_interrupts` | 原生 `Interrupt` 持久化、审批载荷判别联合校验、版本防重放与鉴权 |
@@ -141,15 +142,30 @@ uv run pytest -q
 
 ### 端到端真实服务验证（[`scripts/`](scripts/)）
 
-- **T2Retrieval 中文标注集检索管线验证**（300 passages / 10 dev queries，Redis HNSW + BM25STD + RRF）：
+- **FinCPRG 中文金融研报留出集四路对比与窗口消融**（2,973 个正文 ≤ 3,500 字研报段落 / **164 道留出题**，含句子级 56、段落级 55、主题级 53，243 条正向标注；模型 `BAAI/bge-m3` 1024d + `BAAI/bge-reranker-v2-m3`，Redis HNSW + `BM25STD`，等权 RRF `k=60`）：
 
-  | Retrieval Mode | Recall@5 | Hit@5 | MRR@5 |
-  | --- | ---: | ---: | ---: |
-  | Vector (HNSW) | 0.8329 | 1.0000 | 1.0000 |
-  | BM25STD | 0.7796 | 1.0000 | 0.8833 |
-  | Hybrid (RRF) | 0.7996 | 1.0000 | 1.0000 |
+  **1）四路总体与分层对比（主推窗口 `20 → 10`）**
 
-- **真实模型与持久化验收**：已完成 PostgreSQL + `pgvector` 跨进程记忆读写验证、真实 LLM 结构化记忆冲突判定验证，以及受控 4096 Token 预算下的四阶段上下文压测（首次触发压缩 → 连续增量压缩 → 检查点重开恢复 → 归档文件精准回读，全链路验证系统与工具定义前缀 Hash 一致）。
+  | 检索路线 | 候选 Recall | 总体 Recall@5 | 总体 Hit@5 | 总体 MRR@5 | 句子级 R@5 (56) | 段落级 R@5 (55) | 主题级 R@5 (53) | 平均耗时 (ms) |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 纯向量 (`k=20`) | 0.8505 | 0.7698 | 0.7988 | 0.6558 | 0.8393 | 0.9455 | 0.5142 | 167.4 |
+  | BM25 (`k=20`) | 0.8043 | 0.7510 | 0.7744 | 0.7093 | 0.9286 | 0.9636 | 0.3428 | 6.3 |
+  | 等权 RRF (`top=10`) | 0.8636 | 0.7875 | 0.8171 | 0.7099 | 0.9107 | 0.9818 | 0.4558 | 173.9 |
+  | **RRF + Rerank (`top=5`)** | - | **0.8416** | **0.8780** | **0.8151** | **0.9643** | **1.0000** | **0.5476** | **417.0** |
+
+  **2）候选窗口消融（精度 vs 延迟）**
+
+  | 窗口配置 (`每路 → 送排`) | 送排候选 Recall | 最终 Recall@5 | 最终 Hit@5 | 最终 MRR@5 | 端到端均值 (ms) | 端到端 P95 (ms) | 重排均值 (ms) |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | **`20 → 10`（推荐）** | 0.8636 | **0.8416** | **0.8780** | **0.8151** | **417.0** | **668.6** | **243.1** |
+  | `20 → 20` | 0.8861 | 0.8367 | 0.8780 | 0.8151 | 617.2 | 917.3 | 390.9 |
+  | `30 → 30` | 0.8912 | 0.8367 | 0.8780 | 0.8143 | 712.8 | 986.6 | 521.5 |
+
+  - **双路互补显著**：句子/段落级含大量指标与专名，BM25 显著领先纯向量；主题级偏宏观语义，纯向量大幅领先 BM25（`0.5142` vs `0.3428`）。组合 `RRF + Rerank` 在全部层级胜出，总体 Recall@5 较纯向量提升 **+7.18%**、MRR@5 提升 **+15.93%**，段落级达 **1.0000**。
+  - **窗口取舍**：放大至 `30 → 30` 虽小幅抬高候选 Recall，但会触发 RRF 长尾双路累加反超（RRF@5 由 `0.7875` 降至 `0.7585`），且端到端均值延迟增加近 **300 ms**，精排 Top-5 已饱和，因此默认选用性价比最优的 `20 → 10`。
+  - **评测边界**：人工抽查主题级错题（如 `Q55482` 非农与美联储、`Q55427` 生成式 AI）可见，重排前排包含高度相关但未在原始 `qrels` 中标注的研报段落，主题级绝对分数受不完整标注下界影响。
+
+- **真实模型与持久化验收**：已完成 `T2Retrieval` 冒烟验证、PostgreSQL + `pgvector` 跨进程记忆读写验证、真实 LLM 结构化记忆冲突判定验证，以及受控 4096 Token 预算下的四阶段上下文压测（首次触发压缩 → 连续增量压缩 → 检查点重开恢复 → 归档文件精准回读，全链路验证系统与工具定义前缀 Hash 一致）。
 
 ---
 
@@ -170,8 +186,8 @@ deepsearch/
 │   ├── api/                      # 本地演示服务与事件观测层
 │   └── utils/                    # 路径逃逸防护、上传守卫与格式转换
 ├── docker/                       # PostgreSQL (pgvector) & MySQL Compose 编排
-├── scripts/                      # T2Retrieval 语料拉取与真实服务端到端验收脚本
-├── tests/                        # 290 项单元与集成回归测试
+├── scripts/                      # FinCPRG / EcomRetrieval 语料拉取、四路评测与端到端验收脚本
+├── tests/                        # 302 项单元与集成回归测试
 └── frontend/                     # 本地交互演示界面（可选）
 ```
 
