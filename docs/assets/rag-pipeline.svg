@@ -1,156 +1,102 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="444" viewBox="0 0 1080 444" role="img" aria-labelledby="title description">
-  <title id="title">DeepSearch 混合检索与降级链路</title>
-  <desc id="description">在线检索将 Query 分别送入向量 HNSW 与 BM25STD 双路召回，经可配权重 RRF 融合后送入 Cross-Encoder 重排输出带引用证据；重排超时或故障时自动回退至 RRF Top-K 并标记 degraded=true。底部展示离线文档切分与 Redis 索引构建管线。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="t d">
+  <title id="t">本地 RAG 混合检索与降级流程</title>
+  <desc id="d">查询进入 Redis HNSW 向量检索和 BM25STD 词法检索，经 RRF 融合后送入 Cross-Encoder 重排；重排超时或失败时回退到 RRF Top-5 并标记 degraded=true。底部为离线切分入库流程。</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#f8fafc"/>
-      <stop offset="100%" stop-color="#f1f5f9"/>
-    </linearGradient>
-    <filter id="shadow" x="-6%" y="-8%" width="112%" height="122%">
-      <feDropShadow dx="0" dy="2.5" stdDeviation="3.5" flood-color="#0f172a" flood-opacity="0.06"/>
-    </filter>
-    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 0 1 L 9 5 L 0 9 z" fill="#475569"/>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#334155"/>
     </marker>
-    <marker id="arr-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 0 1 L 9 5 L 0 9 z" fill="#d97706"/>
-    </marker>
-    <marker id="arr-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 0 1 L 9 5 L 0 9 z" fill="#059669"/>
+    <marker id="a-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b45309"/>
     </marker>
     <style>
-      text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
-      .h1 { font-size: 16.5px; font-weight: 700; fill: #0f172a; }
-      .h2 { font-size: 12px; font-weight: 500; fill: #64748b; }
-      .sec-tag { font-size: 11px; font-weight: 700; text-anchor: middle; }
-      .card-t { font-size: 13px; font-weight: 700; fill: #0f172a; text-anchor: middle; }
-      .card-s { font-size: 10.8px; fill: #475569; text-anchor: middle; }
-      .line { fill: none; stroke: #475569; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-      .line-ok { fill: none; stroke: #059669; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-      .line-warn { fill: none; stroke: #d97706; stroke-width: 1.7; stroke-dasharray: 5 4; stroke-linecap: round; stroke-linejoin: round; }
-      .lbl { font-size: 10.5px; font-weight: 600; text-anchor: middle; }
+      text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; fill: #0f172a; }
+      .sec { font-size: 12px; font-weight: 600; fill: #475569; }
+      .t { font-size: 13px; font-weight: 600; text-anchor: middle; }
+      .s { font-size: 11px; fill: #475569; text-anchor: middle; }
+      .box { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.2; }
+      .box-em { fill: #f8fafc; stroke: #1e293b; stroke-width: 1.5; }
+      .box-warn { fill: #fffbeb; stroke: #d97706; stroke-width: 1.2; }
+      .group { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1; stroke-dasharray: 4 3; }
+      .line { fill: none; stroke: #334155; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+      .dash { fill: none; stroke: #b45309; stroke-width: 1.4; stroke-dasharray: 4 3; stroke-linecap: round; stroke-linejoin: round; }
+      .lbl { font-size: 10.5px; fill: #64748b; text-anchor: middle; }
     </style>
   </defs>
 
-  <rect x="1" y="1" width="1078" height="442" rx="18" fill="url(#bg)" stroke="#dbe3ee" stroke-width="1.5"/>
+  <rect width="960" height="360" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
 
-  <!-- 标题 -->
-  <text class="h1" x="32" y="34">Hybrid Retrieval &amp; Grounded Evidence Pipeline</text>
-  <text class="h2" x="1048" y="33" text-anchor="end">app/rag/ · app/tools/local_rag_tools.py</text>
-  <line x1="32" y1="48" x2="1048" y2="48" stroke="#e2e8f0"/>
+  <!-- 在线检索 -->
+  <rect class="group" x="24" y="20" width="912" height="214" rx="6"/>
+  <text class="sec" x="38" y="40">在线检索（app/rag/retriever.py · app/tools/local_rag_tools.py）</text>
 
-  <!-- 上半区：在线检索链路 -->
-  <rect x="28" y="60" width="1024" height="238" rx="14" fill="#ffffff" fill-opacity="0.72" stroke="#dbeafe" stroke-width="1.2"/>
-  <rect x="44" y="72" width="124" height="22" rx="11" fill="#dbeafe"/>
-  <text class="sec-tag" x="106" y="87" fill="#1d4ed8">在线检索与降级链路</text>
+  <rect class="box-em" x="38" y="98" width="92" height="54" rx="5"/>
+  <text class="t" x="84" y="121">Query</text>
+  <text class="s" x="84" y="139">+ domain</text>
 
-  <!-- 1. Query -->
-  <g filter="url(#shadow)">
-    <rect x="44" y="142" width="104" height="62" rx="10" fill="#0f2942"/>
-    <text class="card-t" x="96" y="168" style="fill:#ffffff">Query</text>
-    <text class="card-s" x="96" y="187" style="fill:#cbd5e1">query + domain</text>
-  </g>
+  <path class="line" d="M 130 125 H 148 V 84 H 164" marker-end="url(#a)"/>
+  <path class="line" d="M 130 125 H 148 V 166 H 164" marker-end="url(#a)"/>
 
-  <!-- 分叉到两路 -->
-  <path class="line" d="M 148 173 H 168 V 126 H 188" marker-end="url(#arr)"/>
-  <path class="line" d="M 148 173 H 168 V 220 H 188" marker-end="url(#arr)"/>
+  <rect class="box" x="168" y="58" width="192" height="52" rx="5"/>
+  <text class="t" x="264" y="80">向量召回（HNSW）</text>
+  <text class="s" x="264" y="98">1024d Embedding · Top-20</text>
 
-  <!-- 2A. 向量路 -->
-  <g filter="url(#shadow)">
-    <rect x="192" y="98" width="212" height="56" rx="10" fill="#eff6ff" stroke="#93c5fd"/>
-    <rect x="192" y="98" width="4" height="56" rx="2" fill="#2563eb"/>
-    <text class="card-t" x="300" y="121">语义向量召回（HNSW）</text>
-    <text class="card-s" x="300" y="140">1024d Embedding · COSINE Top-20</text>
-  </g>
+  <rect class="box" x="168" y="140" width="192" height="52" rx="5"/>
+  <text class="t" x="264" y="162">词法召回（BM25STD）</text>
+  <text class="s" x="264" y="180">jieba 分词 · Top-20</text>
 
-  <!-- 2B. BM25 路 -->
-  <g filter="url(#shadow)">
-    <rect x="192" y="192" width="212" height="56" rx="10" fill="#ecfdf5" stroke="#6ee7b7"/>
-    <rect x="192" y="192" width="4" height="56" rx="2" fill="#059669"/>
-    <text class="card-t" x="300" y="215">词法精确召回（BM25STD）</text>
-    <text class="card-s" x="300" y="234">jieba 分词归一化 · bm25_text Top-20</text>
-  </g>
+  <path class="line" d="M 360 84 H 378 V 125 H 394" marker-end="url(#a)"/>
+  <path class="line" d="M 360 166 H 378 V 125"/>
 
-  <!-- 汇合到 RRF -->
-  <path class="line" d="M 404 126 H 424 V 173 H 442" marker-end="url(#arr)"/>
-  <path class="line" d="M 404 220 H 424 V 173"/>
+  <rect class="box-em" x="398" y="92" width="150" height="66" rx="5"/>
+  <text class="t" x="473" y="116">RRF 融合</text>
+  <text class="s" x="473" y="133">Σ w / (60 + rank)</text>
+  <text class="s" x="473" y="148">去重取 Top-10</text>
 
-  <!-- 3. RRF 融合 -->
-  <g filter="url(#shadow)">
-    <rect x="446" y="136" width="166" height="74" rx="10" fill="#ffffff" stroke="#818cf8" stroke-width="1.3"/>
-    <rect x="446" y="136" width="166" height="4" rx="2" fill="#6366f1"/>
-    <text class="card-t" x="529" y="162">RRF 跨尺度融合</text>
-    <text class="card-s" x="529" y="180">Σ w / (60 + rank) · 去重</text>
-    <text class="card-s" x="529" y="197" style="fill:#4f46e5;font-weight:600">默认送排 Top-10</text>
-  </g>
+  <path class="line" d="M 548 114 H 584" marker-end="url(#a)"/>
 
-  <!-- RRF 到 Rerank（正常路径） -->
-  <path class="line" d="M 612 162 H 646" marker-end="url(#arr)"/>
+  <rect class="box" x="588" y="64" width="154" height="62" rx="5"/>
+  <text class="t" x="665" y="88">Cross-Encoder 重排</text>
+  <text class="s" x="665" y="106">取 Top-5 · 校验分数区间</text>
 
-  <!-- 4. Rerank 精排 -->
-  <g filter="url(#shadow)">
-    <rect x="650" y="108" width="176" height="70" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.3"/>
-    <rect x="650" y="108" width="4" height="70" rx="2" fill="#7c3aed"/>
-    <text class="card-t" x="740" y="133">Cross-Encoder 重排</text>
-    <text class="card-s" x="740" y="151">专用 Rerank 服务 · 取 Top-5</text>
-    <text class="card-s" x="740" y="167">严格校验索引与 [0,1] 降序</text>
-  </g>
+  <path class="line" d="M 742 95 H 776" marker-end="url(#a)"/>
+  <text class="lbl" x="759" y="87">正常</text>
 
-  <!-- 正常路径：Rerank -> Evidence -->
-  <path class="line-ok" d="M 826 143 H 866" marker-end="url(#arr-ok)"/>
-  <text class="lbl" x="846" y="134" fill="#059669">正常</text>
+  <!-- 降级旁路 -->
+  <path class="dash" d="M 473 158 V 194 H 584" marker-end="url(#a-warn)"/>
+  <text class="lbl" x="528" y="186" style="fill:#b45309">超时 / 5xx</text>
 
-  <!-- 降级旁路：RRF -> Fallback -> Evidence -->
-  <path class="line-warn" d="M 529 210 V 256 H 646" marker-end="url(#arr-warn)"/>
-  <text class="lbl" x="588" y="248" fill="#b45309">超时 / 429 / 5xx</text>
+  <rect class="box-warn" x="588" y="168" width="154" height="50" rx="5"/>
+  <text class="t" x="665" y="189" style="fill:#92400e">回退 RRF Top-5</text>
+  <text class="s" x="665" y="206" style="fill:#b45309">标记 rrf_fallback</text>
 
-  <g filter="url(#shadow)">
-    <rect x="650" y="226" width="176" height="54" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.3"/>
-    <rect x="650" y="226" width="4" height="54" rx="2" fill="#d97706"/>
-    <text class="card-t" x="740" y="249" style="fill:#92400e">优雅降级回退</text>
-    <text class="card-s" x="740" y="267" style="fill:#b45309">RRF Top-5 · rrf_fallback</text>
-  </g>
+  <path class="dash" d="M 742 193 H 760 V 144 H 776" marker-end="url(#a-warn)"/>
 
-  <path class="line-warn" d="M 826 253 H 848 V 196 H 866" marker-end="url(#arr-warn)"/>
+  <rect class="box-em" x="780" y="76" width="142" height="92" rx="5"/>
+  <text class="t" x="851" y="102">证据 JSON</text>
+  <text class="s" x="851" y="121">[KB:chunk_id]</text>
+  <text class="s" x="851" y="138">ok / empty / error</text>
+  <text class="s" x="851" y="155">degraded: bool</text>
 
-  <!-- 5. 最终证据输出 -->
-  <g filter="url(#shadow)">
-    <rect x="870" y="114" width="166" height="106" rx="11" fill="#ecfdf5" stroke="#34d399" stroke-width="1.4"/>
-    <text class="card-t" x="953" y="140" style="fill:#065f46">可引用证据 JSON</text>
-    <text class="card-s" x="953" y="160">[KB:chunk_id] · source</text>
-    <text class="card-s" x="953" y="178">status: ok / empty / error</text>
-    <text class="card-s" x="953" y="196" style="fill:#047857;font-weight:600">degraded: false / true</text>
-  </g>
+  <!-- 离线入库 -->
+  <rect class="group" x="24" y="250" width="912" height="90" rx="6"/>
+  <text class="sec" x="38" y="270">离线入库（app/rag/corpus.py · chunking.py · vector_store.py）</text>
 
-  <!-- 下半区：离线入库链路 -->
-  <rect x="28" y="314" width="1024" height="110" rx="14" fill="#ffffff" fill-opacity="0.72" stroke="#cbd5e1" stroke-width="1.2"/>
-  <rect x="44" y="326" width="124" height="22" rx="11" fill="#e2e8f0"/>
-  <text class="sec-tag" x="106" y="341" fill="#334155">离线语料入库链路</text>
+  <rect class="box" x="38" y="282" width="186" height="44" rx="5"/>
+  <text class="t" x="131" y="301" style="font-size:12.5px">PDF / MD / JSONL</text>
+  <text class="s" x="131" y="317">按目录推断 domain</text>
+  <path class="line" d="M 224 304 H 254" marker-end="url(#a)"/>
 
-  <g filter="url(#shadow)">
-    <rect x="44" y="358" width="210" height="50" rx="9" fill="#ffffff" stroke="#cbd5e1"/>
-    <text class="card-t" x="149" y="380">多源语料加载</text>
-    <text class="card-s" x="149" y="397">PDF · Markdown · JSONL 评测集</text>
-  </g>
-  <path class="line" d="M 254 383 H 286" marker-end="url(#arr)"/>
+  <rect class="box" x="258" y="282" width="196" height="44" rx="5"/>
+  <text class="t" x="356" y="301" style="font-size:12.5px">分块与稳定 ID</text>
+  <text class="s" x="356" y="317">800 字符 / 100 overlap</text>
+  <path class="line" d="M 454 304 H 484" marker-end="url(#a)"/>
 
-  <g filter="url(#shadow)">
-    <rect x="290" y="358" width="224" height="50" rx="9" fill="#ffffff" stroke="#cbd5e1"/>
-    <text class="card-t" x="402" y="380">递归分块与稳定 ID</text>
-    <text class="card-s" x="402" y="397">800 字符 / 100 overlap · SHA-256</text>
-  </g>
-  <path class="line" d="M 514 383 H 546" marker-end="url(#arr)"/>
+  <rect class="box" x="488" y="282" width="196" height="44" rx="5"/>
+  <text class="t" x="586" y="301" style="font-size:12.5px">向量化 + 分词</text>
+  <text class="s" x="586" y="317">embedding + bm25_text</text>
+  <path class="line" d="M 684 304 H 714" marker-end="url(#a)"/>
 
-  <g filter="url(#shadow)">
-    <rect x="550" y="358" width="224" height="50" rx="9" fill="#ffffff" stroke="#cbd5e1"/>
-    <text class="card-t" x="662" y="380">双模态特征构建</text>
-    <text class="card-s" x="662" y="397">批向量化 + jieba bm25_text</text>
-  </g>
-  <path class="line" d="M 774 383 H 806" marker-end="url(#arr)"/>
-
-  <g filter="url(#shadow)">
-    <rect x="810" y="358" width="226" height="50" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.3"/>
-    <text class="card-t" x="923" y="380">Redis Stack 混合索引</text>
-    <text class="card-s" x="923" y="397">HASH + HNSW + 全文 + rag_settings</text>
-  </g>
+  <rect class="box-em" x="718" y="282" width="204" height="44" rx="5"/>
+  <text class="t" x="820" y="301" style="font-size:12.5px">Redis Stack 索引</text>
+  <text class="s" x="820" y="317">HASH + HNSW + rag_settings</text>
 </svg>
