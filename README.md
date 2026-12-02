@@ -6,7 +6,7 @@
 - **测试**：302 项离线回归测试（`uv run pytest -q`）
 
 <p align="center">
-  <img src="docs/assets/demo-workspace.jpg" alt="DeepSearch 演示界面" width="760" />
+  <img src="docs/assets/demo-workspace.png" alt="DeepSearch 演示界面" width="96%" />
 </p>
 
 ---
